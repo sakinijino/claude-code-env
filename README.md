@@ -123,7 +123,11 @@ For OpenRouter cost tracking in the statusline, see the [statusline README](stat
 ### Automatic
 
 ```sh
-./install.sh              # detect and configure current shell(s)
+./install.sh              # install for current shell ($SHELL)
+./install.sh --fish       # install for fish
+./install.sh --bash       # install for bash
+./install.sh --zsh        # install for zsh
+./install.sh --all-shells # install for all detected shells
 ./install.sh --statusline # also install statusline
 ./install.sh --dry-run    # preview changes, nothing is written
 ./install.sh --force      # overwrite existing files
@@ -131,12 +135,11 @@ For OpenRouter cost tracking in the statusline, see the [statusline README](stat
 
 The installer:
 - Creates `~/.config/ccenv/` with restricted permissions
-- Copies shell function files
-- Places `cclaunch` in `~/.local/bin/`
-- Appends a single `source` line to `.bashrc`/`.zshrc` (only if not already present)
-- Copies `ccenv.fish` to `~/.config/fish/functions/` (fish autoloads it)
+- Copies shell function files and `cclaunch` to `~/.local/bin/`
+- **fish**: copies `ccenv.fish` to `~/.config/fish/functions/` (autoloaded, no config.fish changes)
+- **bash/zsh**: appends one `source` line to `.bashrc`/`.zshrc` (only if not already present)
 - Never overwrites existing files unless `--force` is passed
-- Never modifies your existing shell configs beyond appending one line
+- Never modifies shell configs beyond appending one line
 
 ### Manual (bash/zsh)
 

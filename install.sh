@@ -1,9 +1,13 @@
 #!/bin/sh
-# install.sh — claude-env installer
+# install.sh — claude-code-env installer
 # https://github.com/sakinijino/claude-code-env
 #
 # Usage:
-#   ./install.sh                 Interactive install
+#   ./install.sh                 Install for current shell ($SHELL)
+#   ./install.sh --fish          Install for fish
+#   ./install.sh --bash          Install for bash
+#   ./install.sh --zsh           Install for zsh
+#   ./install.sh --all-shells    Install for all detected shells
 #   ./install.sh --statusline    Also install statusline to ~/.claude/
 #   ./install.sh --dry-run       Show what would happen, no changes made
 #   ./install.sh --force         Overwrite existing files
@@ -19,6 +23,10 @@ CLAUDE_DIR="$HOME/.claude"
 DRY_RUN=0
 FORCE=0
 INSTALL_STATUSLINE=0
+INSTALL_FISH=0
+INSTALL_BASH=0
+INSTALL_ZSH=0
+INSTALL_ALL=0
 
 # ── Colors ────────────────────────────────────────────────────────────────────
 
@@ -44,17 +52,27 @@ dry_run() { printf "${YELLOW}  [dry-run]${RESET} %s\n" "$*"; }
 
 for arg in "$@"; do
     case "$arg" in
-        --dry-run)   DRY_RUN=1 ;;
-        --force)     FORCE=1 ;;
+        --dry-run)    DRY_RUN=1 ;;
+        --force)      FORCE=1 ;;
         --statusline) INSTALL_STATUSLINE=1 ;;
+        --fish)       INSTALL_FISH=1 ;;
+        --bash)       INSTALL_BASH=1 ;;
+        --zsh)        INSTALL_ZSH=1 ;;
+        --all-shells) INSTALL_ALL=1 ;;
         --help|-h)
             echo "Usage: ./install.sh [options]"
             echo ""
-            echo "Options:"
-            echo "  --statusline   Also install statusline scripts to ~/.claude/"
-            echo "  --dry-run      Show what would happen, no changes made"
-            echo "  --force        Overwrite existing files"
-            echo "  --help         Show this help"
+            echo "Shell selection (default: current shell):"
+            echo "  --fish           Install for fish"
+            echo "  --bash           Install for bash"
+            echo "  --zsh            Install for zsh"
+            echo "  --all-shells     Install for all detected shells"
+            echo ""
+            echo "Other options:"
+            echo "  --statusline     Also install statusline to ~/.claude/"
+            echo "  --dry-run        Show what would happen, no changes made"
+            echo "  --force          Overwrite existing files"
+            echo "  --help           Show this help"
             exit 0
             ;;
         *)
@@ -63,6 +81,26 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+# If no shell flags given, default to current shell
+if [ "$INSTALL_FISH" -eq 0 ] && [ "$INSTALL_BASH" -eq 0 ] && [ "$INSTALL_ZSH" -eq 0 ] && [ "$INSTALL_ALL" -eq 0 ]; then
+    case "$(basename "${SHELL:-sh}")" in
+        fish) INSTALL_FISH=1 ;;
+        bash) INSTALL_BASH=1 ;;
+        zsh)  INSTALL_ZSH=1 ;;
+        *)
+            warn "Unknown shell: $SHELL"
+            warn "Use --fish, --bash, --zsh, or --all-shells to specify."
+            exit 1
+            ;;
+    esac
+fi
+
+if [ "$INSTALL_ALL" -eq 1 ]; then
+    INSTALL_FISH=1
+    INSTALL_BASH=1
+    INSTALL_ZSH=1
+fi
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -144,48 +182,56 @@ fi
 
 # 5. Shell configuration
 header "Shell setup"
-CURRENT_SHELL=$(basename "${SHELL:-sh}")
-MARKER="# ccenv — added by claude-env installer"
+MARKER="# ccenv — added by claude-code-env installer"
 SOURCE_LINE="[ -f \"\$HOME/.config/ccenv/ccenv.sh\" ] && . \"\$HOME/.config/ccenv/ccenv.sh\""
 
-# Detect and configure shells
-configured_any=0
+# fish
+if [ "$INSTALL_FISH" -eq 1 ]; then
+    printf "${BOLD}  fish${RESET}\n"
+    if [ -d "$FISH_FUNCTIONS_DIR" ]; then
+        copy_file "$REPO_DIR/shell/ccenv.fish" "$FISH_FUNCTIONS_DIR/ccenv.fish" 644
+        ok "cclaunch is available via PATH (no extra setup needed)"
+    else
+        warn "$FISH_FUNCTIONS_DIR not found"
+        warn "Is fish installed? Create the directory and re-run, or copy manually:"
+        warn "  cp shell/ccenv.fish ~/.config/fish/functions/ccenv.fish"
+    fi
+fi
 
 # bash
-if [ -f "$HOME/.bashrc" ]; then
-    append_if_missing "$MARKER" "$SOURCE_LINE" "$HOME/.bashrc"
-    configured_any=1
-fi
-if [ -f "$HOME/.bash_profile" ] && [ ! -f "$HOME/.bashrc" ]; then
-    append_if_missing "$MARKER" "$SOURCE_LINE" "$HOME/.bash_profile"
-    configured_any=1
+if [ "$INSTALL_BASH" -eq 1 ]; then
+    printf "${BOLD}  bash${RESET}\n"
+    if [ -f "$HOME/.bashrc" ]; then
+        append_if_missing "$MARKER" "$SOURCE_LINE" "$HOME/.bashrc"
+    elif [ -f "$HOME/.bash_profile" ]; then
+        append_if_missing "$MARKER" "$SOURCE_LINE" "$HOME/.bash_profile"
+    else
+        warn "No ~/.bashrc or ~/.bash_profile found"
+        warn "Add manually to your bash config:"
+        warn "  $SOURCE_LINE"
+    fi
 fi
 
 # zsh
-ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
-if [ -f "$ZSHRC" ]; then
-    append_if_missing "$MARKER" "$SOURCE_LINE" "$ZSHRC"
-    configured_any=1
+if [ "$INSTALL_ZSH" -eq 1 ]; then
+    printf "${BOLD}  zsh${RESET}\n"
+    ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
+    if [ -f "$ZSHRC" ]; then
+        append_if_missing "$MARKER" "$SOURCE_LINE" "$ZSHRC"
+    else
+        warn "$ZSHRC not found"
+        warn "Add manually to your zsh config:"
+        warn "  $SOURCE_LINE"
+    fi
 fi
 
-# fish
-if [ -d "$FISH_FUNCTIONS_DIR" ]; then
-    copy_file "$REPO_DIR/shell/ccenv.fish" "$FISH_FUNCTIONS_DIR/ccenv.fish" 644
-    # cclaunch is a POSIX script — fish uses it via PATH, no .fish needed
-    configured_any=1
-fi
-
-if [ "$configured_any" -eq 0 ]; then
-    warn "No shell config files found."
-    warn "Manually add to your shell config:"
-    warn "  $SOURCE_LINE"
-fi
-
-# Verify PATH will work
-if ! echo ":${PATH}:" | grep -q ":${BIN_DIR}:"; then
-    warn ""
-    warn "$BIN_DIR is not in your PATH."
-    warn "Add to your shell config: export PATH=\"\$HOME/.local/bin:\$PATH\""
+# Verify PATH will work (for bash/zsh cclaunch)
+if [ "$INSTALL_BASH" -eq 1 ] || [ "$INSTALL_ZSH" -eq 1 ]; then
+    if ! echo ":${PATH}:" | grep -q ":${BIN_DIR}:"; then
+        warn ""
+        warn "$BIN_DIR is not in your PATH."
+        warn "Add to your shell config: export PATH=\"\$HOME/.local/bin:\$PATH\""
+    fi
 fi
 
 # 6. Statusline (optional)
