@@ -1,0 +1,77 @@
+#!/bin/sh
+# cclaunch — Launch Claude Code with a specific API provider (session-only)
+# The parent shell environment is NOT modified.
+
+CREDENTIALS="${CCENV_DIR:-$HOME/.config/ccenv}/credentials"
+
+load_var() {
+    grep -E "^${1}=" "$CREDENTIALS" 2>/dev/null | head -1 | cut -d= -f2-
+}
+
+list_providers() {
+    grep -oE '^ANTHROPIC_BASE_URL_[A-Z0-9_]+' "$CREDENTIALS" 2>/dev/null \
+        | sed 's/^ANTHROPIC_BASE_URL_//' \
+        | tr '[:upper:]' '[:lower:]'
+}
+
+PROVIDER="$1"
+[ $# -gt 0 ] && shift  # remaining args passed to claude
+
+case "$PROVIDER" in
+    --help|-h|help)
+        echo "Usage: cclaunch [provider] [claude args...]"
+        echo ""
+        echo "Launch Claude Code with a specific API provider."
+        echo "The parent shell is NOT modified — safe to run multiple sessions."
+        echo ""
+        echo "Providers:"
+        echo "  claude        Official Anthropic (unsets custom endpoint)"
+        if [ -f "$CREDENTIALS" ]; then
+            list_providers | while IFS= read -r p; do
+                echo "  $p"
+            done
+        fi
+        echo "  (none)        Use current ANTHROPIC_BASE_URL from env"
+        echo ""
+        echo "Examples:"
+        echo "  cclaunch openrouter"
+        echo "  cclaunch ark --dangerously-skip-permissions"
+        echo "  cclaunch claude ."
+        exit 0
+        ;;
+    "")
+        # No provider: run with current environment
+        echo "[session] Using current env: ${ANTHROPIC_BASE_URL:-(official Anthropic)}"
+        exec claude "$@"
+        ;;
+    claude)
+        echo "[session] Claude (official Anthropic)"
+        exec env -u ANTHROPIC_BASE_URL \
+                 -u ANTHROPIC_AUTH_TOKEN \
+                 -u ANTHROPIC_API_KEY \
+                 claude "$@"
+        ;;
+    *)
+        if [ ! -f "$CREDENTIALS" ]; then
+            echo "cclaunch: credentials file not found at $CREDENTIALS" >&2
+            echo "  Copy credentials.template to $CREDENTIALS and fill in your keys." >&2
+            exit 1
+        fi
+
+        PROVIDER_UPPER=$(echo "$PROVIDER" | tr '[:lower:]' '[:upper:]')
+        BASE_URL=$(load_var "ANTHROPIC_BASE_URL_${PROVIDER_UPPER}")
+        API_KEY=$(load_var "ANTHROPIC_API_KEY_${PROVIDER_UPPER}")
+
+        if [ -z "$BASE_URL" ]; then
+            echo "cclaunch: unknown provider '$PROVIDER'" >&2
+            echo "  Add ANTHROPIC_BASE_URL_${PROVIDER_UPPER} to $CREDENTIALS" >&2
+            exit 1
+        fi
+
+        echo "[session] $PROVIDER ($BASE_URL)"
+        exec env ANTHROPIC_BASE_URL="$BASE_URL" \
+                 ANTHROPIC_AUTH_TOKEN="$API_KEY" \
+                 ANTHROPIC_API_KEY="" \
+                 claude "$@"
+        ;;
+esac
