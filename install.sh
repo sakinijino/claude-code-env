@@ -1,6 +1,6 @@
 #!/bin/sh
 # install.sh — claude-env installer
-# https://github.com/sakinijino/claude-env
+# https://github.com/sakinijino/claude-code-env
 #
 # Usage:
 #   ./install.sh                 Interactive install

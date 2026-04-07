@@ -1,4 +1,4 @@
-# claude-env
+# claude-code-env
 
 Switch Claude Code API providers from your terminal — globally or session-only.
 
@@ -7,7 +7,7 @@ Supports **fish**, **bash**, and **zsh**. Works with any provider that uses the 
 ## Quick Start
 
 ```sh
-git clone https://github.com/sakinijino/claude-env
+git clone https://github.com/sakinijino/claude-code-env
 cd claude-env
 ./install.sh
 
